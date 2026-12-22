@@ -1,103 +1,92 @@
-# porok
+# qifub
 
-A tiny Python checker: array lint for INI and config files, readable in one sitting.
+Version tag scanner CLI: qifub is a compact TypeScript program which combs through release labels and produces text you can keep under source control and diff later.
 
-Array lint checks for INI and config files (python, single file, no dependencies)
+qifub looks over tags in lists of version numbers; its source is TypeScript.
 
+## Other reading
 
-## Documentation
+- How to operate it, in USAGE.md
+- The reasoning behind it, in DESIGN.md
+- Published builds sit on the gomyx/qifub releases page
+- Longer notes live in that project's wiki
 
-- [Usage guide](./USAGE.md): commands, flags and exit codes
-- [Design notes](./DESIGN.md): scope and the decisions behind the output format
-- [FAQ](./FAQ.md): common questions about array lint
-- [Changelog](./CHANGELOG.md): what changed in each release
-- [Examples](./EXAMPLES.md): sample inputs and the reports they produce
-- [Releases](https://github.com/tahuq/porok/releases) and [wiki](https://github.com/tahuq/porok/wiki)
+## Why it exists
 
-## Quick start
+You could think nobody gets this wrong anymore. People do, since a number padded with a zero in front is not legal, and the part after a plus sign carries no weight in ordering.
 
-```sh
-python -m porok sample.ini
-```
-
-From code:
-
-```python
-from main import run
-
-code = run(["--apply", "sample.ini"])
-raise SystemExit(code)
-```
-
-Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
-
-## The problem
-
-What goes wrong in practice: section names may or may not be case-sensitive; and separately, inline comments after a value are part of the value for some parsers.
-
-## Setup
+## Invocation
 
 ```sh
-pip install git+https://github.com/tahuq/porok
+npm install --global ./qifub
 ```
 
-Zero dependencies; requires Python 3.10 or newer.
+Programmatic calls look like so:
 
-## Checks
+```ts
+npx --yes qifub tags.txt
+```
 
-- There is no INI standard; every parser picks its own comment and escape rules.
-- Line continuation with leading whitespace is a Python configparser feature.
-- Keys outside any section are accepted by some parsers and rejected by others.
+Return value 0 indicates no complaints, 1 indicates complaints, and 2 indicates input that would not load.
 
-## Command-line options
+## Problems it reports
 
-| Option | Effect |
+- Digit only prerelease parts are ranked as integers while mixed ones are ranked as text.
+- For major version zero, caret notation is interpreted more narrowly than for later majors.
+- A version carrying a prerelease suffix comes ahead of its final counterpart in sort order.
+
+## Installation
+
+```sh
+import { run as scan } from "qifub";
+
+process.exit(scan(["tags.txt", "--write"]));
+```
+
+A solitary file contains the logic, free of third party code. Anything from Node 20 onwards is fine.
+
+## Command switches
+
+| Option | Behaviour |
 |---|---|
-| `--from-stdin` | take input on standard input |
-| `--stop` | halt after the first failing check |
-| `--apply` | write fixes to a new file |
-| `--json` | emit a JSON array of findings |
-| `--no-output` | only the exit status matters |
+| `--write` | write a repaired duplicate named <input>.fixed |
+| `--format ndjson` | give each result its own JSON record |
+| `--limit N` | read only the first N entries |
+| `--fail-fast` | abandon the scan after one hit |
+| `--silent` | turn off printing so the status speaks alone |
 
-## Not supported
+## Current shortcomings
 
-Pathological inputs may be slow; correctness wins.
+Repeatability and accuracy come first, and quickness second.
 
-## Common questions
+## Contributing
 
-**Why not a full framework?**
-This is meant to be dropped into a script without adding a dependency tree.
+A short version string that reproduces your problem will be looked at ahead of other reports.
 
-**Large inputs?**
-It reads settings incrementally, so memory use stays low.
+## Background on version syntax
 
+Padding numeric components with zeros makes a version invalid. Precedence disregards build information appended with a plus. Purely numeric identifiers are compared by magnitude and alphanumeric ones character by character. A caret on a 0.y release permits fewer upgrades than a caret on 1.y or higher. Release candidates are ordered before the finished version bearing equal core numbers. Many repositories prefix tags with v although the grammar of SemVer has no such letter.
 
-## Reporting issues
-
-Open an issue with the smallest setting that shows the problem.
-
-## Reference
-
-Section names may or may not be case-sensitive. Inline comments after a value are part of the value for some parsers. There is no INI standard; every parser picks its own comment and escape rules. Line continuation with leading whitespace is a Python configparser feature. Keys outside any section are accepted by some parsers and rejected by others. Repeated keys either override, append or raise, depending on the library.
-
-## Example run
+## What the report looks like
 
 ```
-[OK] porok setting=1 section names may or may not be case-sensitive
-[FIXABLE] porok setting=2 inline comments after a value are part of the value for some
-[FIXABLE] porok setting=3 there is no INI standard; every parser picks its own comment
-[FIXABLE] porok setting=4 line continuation with leading whitespace is a Python config
-[FIXABLE] porok setting=5 keys outside any section are accepted by some parsers and re
+#1 [broken] per qifub, padding numeric components with zeros makes a version invalid
+#2 [remark] per qifub, precedence disregards build information appended with a plus
+#3 [remark] per qifub, purely numeric identifiers are compared by magnitude and alphanumeric ones character by character
+#4 [broken] per qifub, A caret on a 0.y release permits fewer upgrades than a caret on 1.y or higher
+#5 [broken] per qifub, release candidates are ordered before the finished version bearing equal core numbers
+#6 [broken] per qifub, many repositories prefix tags with v although the grammar of SemVer has no such letter
+#7 [valid] per qifub, padding numeric components with zeros makes a version invalid
 ```
 
-## How it is tested
+## Verification
 
-Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
+Correctness rests on recorded samples, one for every rule, matched against saved reports without any leeway. Every mended defect adds another recording.
 
-## Principles
+## Design decisions
 
-Unclear input is flagged rather than interpreted. Everything is a command-line option. Fails closed; options open it up.
+Unless told to relax, it applies rules rigorously. No file of settings is consulted, only what you type after the command. Doubtful cases are shown to you and never resolved silently.
 
-## Releases
+## Release notes
 
-- 0.1.0 published as a GitHub release.
+- First published as v0.1.0.
